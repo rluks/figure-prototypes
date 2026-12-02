@@ -19,7 +19,8 @@ urlenc() { sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g'; }
   echo '<title>Figure Prototypes</title>'
   echo '<h1>Figure Prototypes</h1>'
 
-  find . -name '*.html' -not -path './.git/*' | sort | while IFS= read -r f; do
+  # Newest first: files are named YYYY-MM-DD-…, so a reverse sort puts the latest on top.
+  find . -name '*.html' -not -path './.git/*' | sort -r | while IFS= read -r f; do
     rel="${f#./}"
     [ "$rel" = "$OUT" ] && continue
     # Storybook builds ship an iframe.html beside index.html; only index.html is a page to open.
