@@ -1,0 +1,9 @@
+Item Name,Category,Price,Display Name,Description,Kitchen Name,Register Name,Barcode,Color,,***Instructions***
+,,,,,,,,,,*Please list items starting from field A2 all fields except for name can be left blank/without value*
+,,,,,,,,,,"*If 'Category' is left blank, system will assume 'Blank' Category*"
+,,,,,,,,,,*'Display Name' refers to the name that will be displayed on POS and receipts*
+,,,,,,,,,,*'Description' will be shown on POS item popovers as well as MIB/Kiosk Item descriptions*
+,,,,,,,,,,*'Kitchen Name' refers to the name that will be displayed in kitchen*
+,,,,,,,,,,*'Register Name' refers to internal-purposes name that will show on In-App receipts and schematized layout*
+,,,,,,,,,,*'Barcode' allows you to assign barcode to product which when scanned adds this product to active order*
+,,,,,,,,,,*'Color' refers to the hexadecimal color code assigned to the product (e.g. FFFFFF)*
