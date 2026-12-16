@@ -969,6 +969,7 @@ const TWEAKS = [
     { group: "Parent rows and menu data" }, // first while it's being explored (Roman, 2026-12-16)
     { key: "rtop", name: "Rows: Top level", options: [["1", "1 row"], ["2", "2 rows"]], hint: "How many rows of tiles the Top level takes once a category is open. Being explored, not decided." },
     { key: "rabove", name: "Rows: level above", options: [["1", "1 row"], ["2", "2 rows"]], hint: "The same for the open category's own level, from two deep on." },
+    { key: "rfew", name: "Rows: fewer tiles than fit", options: [["fixed", "Always the set rows"], ["fit", "Only the rows it fills"]], hint: "With 2 rows set and 3 tiles or fewer: keep the second row empty, or give its space to the open category." },
     { key: "top", name: "Tiles: Top level", options: [["many", "Many categories"], ["menus3", "3 menus (Lunch, Dinner, Bar)"], ["menus5", "5 menus"], ["one", "One"], ["none", "None"]] },
     { key: "drinks", name: "Tiles: Drinks or Bar (2nd level)", options: [["many", "Many"], ["one", "One"], ["none", "None"]] },
     { key: "wine", name: "Tiles: Wine (3rd level)", options: [["many", "Many"], ["one", "One"], ["none", "None"]] },
@@ -1542,8 +1543,10 @@ const renderMenu = () => {
         const pages = chunk(r.parent.children, rowSize(r)); // left to right, then down
         const openIndex = r.parent.children.findIndex((c) => c.id === r.openId);
         const startPage = Math.max(0, Math.floor(openIndex / rowSize(r)));
-        // The level always takes the rows it's set to, with fewer tiles too (Roman, 2026-12-16)
-        const n = rowSize(r) / tileCols();
+        // The level always takes the rows it's set to, with fewer tiles too (Roman, 2026-12-16); the "rfew" tweak shows the
+        // rejected way beside it, where the level shrinks to the rows its tiles fill
+        const set = rowSize(r) / tileCols();
+        const n = state.rfew === "fit" ? Math.min(set, Math.max(1, Math.ceil(r.parent.children.length / tileCols()))) : set;
         return `<div class="level-row">
             <div class="pager" style="min-height:${n * (tileHeight() + 8) - 8}px" data-pager data-pages="${pages.length}" data-start="${startPage}" data-line="1">${pagerHtml(pages, r.basePath, r.openId)}</div>
             <div class="pagination">${paginationHtml(pages.length, startPage, true)}</div>
