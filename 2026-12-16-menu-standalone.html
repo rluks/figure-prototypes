@@ -282,10 +282,8 @@ svg.icon { display: block; flex-shrink: 0; }
 /* Levels: each parent level is its rows of tiles (42 each, 1 or 2 rows) plus Line and Pagination (17); the grid fills the rest */
 .levels { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .level-row { flex-shrink: 0; }
-.level-row .pagination { height: 17px; padding: 2px 0 1px; }
 .grid-level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .grid-level .pager { flex: 1; min-height: 0; }
-.grid-level .pagination { height: 17px; padding-top: 2px; padding-bottom: 1px; flex-shrink: 0; }
 
 /* Pager: pages side by side, swiped. Snap is done in JS so a mouse drag works too. */
 .pager { display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -308,7 +306,7 @@ svg.icon { display: block; flex-shrink: 0; }
 
 /* Pagination (Figma component 21350:82792): line · dots · line, gap 4, paddingH 2, dots 6 with gap 4 (4.5 until 2026-12-17);
    6+ pages: three full dots around the current page, then 4.5 and 3 toward the edges */
-.pagination { display: flex; align-items: center; gap: 4px; padding-left: 2px; padding-right: 2px; }
+.pagination { display: flex; align-items: center; gap: 4px; height: 17px; padding: 2px 2px 1px; flex-shrink: 0; }
 .pagination .line { flex: 1; height: 1px; background: var(--borderSubtleLight); border-radius: 1px; }
 .pagination .dots { display: flex; align-items: center; gap: 4px; }
 .pagination .dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--bgInactive); transition: width 150ms, height 150ms, background-color 150ms; flex-shrink: 0; }
@@ -906,6 +904,7 @@ const TWEAKS = [
     { key: "rtop", name: "Rows: Top level", options: [["1", "1 row"], ["2", "2 rows"]], hint: "How many rows of tiles the Top level takes once a category is open. Being explored, not decided." },
     { key: "rabove", name: "Rows: level above", options: [["1", "1 row"], ["2", "2 rows"]], hint: "The same for the open category's own level, from two deep on." },
     { key: "rfew", name: "Rows: fewer tiles than fit", options: [["fixed", "Always the set rows"], ["fit", "Only the rows it fills"]], hint: "With 2 rows set and 3 tiles or fewer: keep the second row empty, or give its space to the open category." },
+    { key: "rtight", name: "Rows: open category doesn't fit", options: [["give", "Parent levels give up rows"], ["keep", "Always the set rows"]], hint: "Give up rows (preferred, custom): the Top level first, then the level above, until the open category has one full row and its dots. Always the set rows: nothing to build, the merchant picks a number that works on their device. Try 2 + 2 rows on iPhone SE." },
     { key: "top", name: "Tiles: Top level", options: [["many", "Many categories"], ["menus3", "3 menus (Lunch, Dinner, Bar)"], ["menus5", "5 menus"], ["items", "Items only, no categories"], ["one", "One"], ["none", "None"]] },
     { key: "drinks", name: "Tiles: Drinks or Bar (2nd level)", options: [["many", "Many"], ["one", "One"], ["none", "None"]] },
     { key: "wine", name: "Tiles: Wine (3rd level)", options: [["many", "Many"], ["one", "One"], ["none", "None"]] },
@@ -1492,16 +1491,26 @@ const parentLevels = (nodes) => {
     if (depth < 1 || state.levels === "0") return [];
     return state.levels === "2" && depth >= 2 ? [level(0), level(depth - 1)] : [level(depth - 1)];
 };
-const parentLevelHtml = ({ parent, openId, basePath, set }) => {
+// rfew=fit is the decision: a level shrinks to the rows its tiles fill (product and Roman, 2026-12-16). The tweak still starts
+// on the superseded way, always the set rows, until the rows setting is designed (notes.md, plan 7f)
+const shownRows = ({ parent, set }) => state.rfew === "fit" ? Math.min(set, Math.max(1, Math.ceil(parent.children.length / TILE.cols))) : set;
+// Too little height for the open category (rtight=give, Roman, 2026-12-18): the Top level gives up rows first, then the level
+// above, never below 1 each, until one full row of tiles and its dots fit. The set rows come back when there's height again.
+const giveUpRows = (parents, height) => {
+    if (state.rtight !== "give") return parents;
+    const fitted = parents.map((level) => ({ ...level }));
+    const left = () => height - fitted.reduce((sum, level) => sum + rowsHeight(shownRows(level)) + PAGINATION, 0);
+    for (const level of fitted) while (left() < rowsHeight(1) + PAGINATION && shownRows(level) > 1) level.set = shownRows(level) - 1;
+    return fitted;
+};
+const parentLevelHtml = (level) => {
+    const { parent, openId, basePath, set } = level;
     const tiles = parent.children, perPage = set * TILE.cols;
     const pages = chunk(tiles, perPage); // left to right, then down
     const openPage = Math.max(0, Math.floor(tiles.findIndex((c) => c.id === openId) / perPage));
     const key = `row:${basePath.join("/")}`, start = pageAt(key, perPage, pages.length, openPage);
-    // rfew=fit is the decision: a level shrinks to the rows its tiles fill (product and Roman, 2026-12-16). The tweak still starts
-    // on the superseded way, always the set rows, until the rows setting is designed (notes.md, plan 7f)
-    const rows = state.rfew === "fit" ? Math.min(set, Math.max(1, Math.ceil(tiles.length / TILE.cols))) : set;
     return `<div class="level-row">
-            <div class="pager" style="min-height:${rowsHeight(rows)}px" data-pager data-pages="${pages.length}" data-start="${start}" data-key="${key}" data-per="${perPage}" data-line="1">${pagerHtml(pages, basePath, openId)}</div>
+            <div class="pager" style="min-height:${rowsHeight(shownRows(level))}px" data-pager data-pages="${pages.length}" data-start="${start}" data-key="${key}" data-per="${perPage}" data-line="1">${pagerHtml(pages, basePath, openId)}</div>
             <div class="pagination">${paginationHtml(pages.length, start, true)}</div>
         </div>`;
 };
@@ -1547,7 +1556,7 @@ const renderMenu = () => {
     renderCrumbs(nodes);
 
     // Parent levels first: the grid then measures the height they leave
-    const parents = parentLevels(nodes), levels = document.getElementById("levels");
+    const levels = document.getElementById("levels"), parents = giveUpRows(parentLevels(nodes), levels.getBoundingClientRect().height);
     levels.innerHTML = parents.map(parentLevelHtml).join("") + `<div class="grid-level" id="grid-level"></div>`;
     menuStats = renderGrid(document.getElementById("grid-level"), nodes[nodes.length - 1]);
     if (parents.length) menuStats += ` ${parentStats(parents)}.`;
@@ -2194,6 +2203,6 @@ if (params.get("embed") === "1" && state.search) { searchFocused = true; layoutS
 // demo=added (compare pages): the "added" toast shows on load and holds, so a still frame shows what it covers
 if (params.get("demo") === "added") { showToast(...addedText({ name: "French Fries", price: 4.5, qty: 1 })); clearTimeout(toastTimer); document.querySelector(".toast .fill").style.animationPlayState = "paused"; }
 </script>
-<!-- standalone export of menu/2026-12-16-menu.html — 2026-12-17, design-export -->
+<!-- standalone export of menu/2026-12-16-menu.html — 2026-12-18, design-export -->
 </body>
 </html>
