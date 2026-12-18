@@ -22,7 +22,7 @@
    a failed send, the Automatic Gratuity banner, Seating, custom modifiers, Order Actions.
 
    In the URL: every tweak, and where you are: menu, path, page, search, q, item, line, sheet, away.
-   Only read: embed=1 (no Tweaks panel, for pages that show this file in a frame; without abar, home or inact in the link it looks as
+   Only read: embed=1 (no Tweaks panel, for pages that show this file in a frame; without abar, home, inact or dots in the link it looks as
    it did before those tweaks) and demo=added (the "added" toast, held still).
 
    2026-12-16-menu-before-cleanup.html is the copy that still has the options rejected before 2026-12-17.
@@ -79,6 +79,7 @@
     /* Menu tiles, from Figma: 42 high, 3 columns, gap 8. The same numbers are in JS (TILE) */
     --tileHeight: 42px;
     --tileGap: 8px;
+    --dotsHeight: 12px; /* height of a row of dots (Roman, 2026-12-18; was 17) */
 
     --bgReversedWarning: #e28700;
     --contentDanger: #d20404;
@@ -282,7 +283,15 @@ svg.icon { display: block; flex-shrink: 0; }
 /* Levels: each parent level is its rows of tiles (42 each, 1 or 2 rows) plus Line and Pagination (17); the grid fills the rest */
 .levels { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .level-row { flex-shrink: 0; }
-.grid-level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.grid-level { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Pinned dots of the open category: at the bottom of the menu whatever the tiles' height; a white pill keeps them readable over a tile */
+.pagination.over { position: absolute; left: 0; right: 0; bottom: 0; justify-content: center; padding: 0; pointer-events: none; }
+.pagination.line { bottom: calc(var(--dotsHeight) / -2); } /* half over the line above Course and Order */
+.menu:has(.pagination.line) { z-index: 4; } /* above .item-actions */
+.pagination.over .line { display: none; }
+.pagination.over .dots { height: 8px; /* 1 above and below the dots, centered on the line (Roman, 2026-12-18) */ padding: 0 4px; border-radius: 9999px; background: var(--bgDefault, #fff); }
+/* The rejected 10 high pill; only 2026-12-18-dots-look-compare.html asks for it (dlook=pill10) */
+.pagination.look-pill10 .dots { height: 10px; padding: 0 6px; }
 .grid-level .pager { flex: 1; min-height: 0; }
 
 /* Pager: pages side by side, swiped. Snap is done in JS so a mouse drag works too. */
@@ -306,10 +315,10 @@ svg.icon { display: block; flex-shrink: 0; }
 
 /* Pagination (Figma component 21350:82792): line · dots · line, gap 4, paddingH 2, dots 6 with gap 4 (4.5 until 2026-12-17);
    6+ pages: three full dots around the current page, then 4.5 and 3 toward the edges */
-.pagination { display: flex; align-items: center; gap: 4px; height: 17px; padding: 2px 2px 1px; flex-shrink: 0; }
+.pagination { display: flex; align-items: center; gap: 4px; height: var(--dotsHeight); padding: 0 2px; /* none above or below: the line and dots are centered between the tiles (Roman, 2026-12-18) */ flex-shrink: 0; }
 .pagination .line { flex: 1; height: 1px; background: var(--borderSubtleLight); border-radius: 1px; }
 .pagination .dots { display: flex; align-items: center; gap: 4px; }
-.pagination .dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--bgInactive); transition: width 150ms, height 150ms, background-color 150ms; flex-shrink: 0; }
+.pagination .dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--dotGray, var(--contentDisabled)); /* not bgInactive: too faint on white (Roman, 2026-12-18) */ transition: width 150ms, height 150ms, background-color 150ms; flex-shrink: 0; }
 .pagination .dot.active { background: var(--bgActive); }
 .pagination .dot.m { width: 4.5px; height: 4.5px; }
 .pagination .dot.s { width: 3px; height: 3px; }
@@ -796,7 +805,8 @@ const WINE = {
         cat("Sparkling", "cyan", items("cyan", ["Prosecco", "Cava Brut", "Champagne Brut Réserve"])),
         ...items("red", ["House Red", "Mulled Wine", "Sangria Pitcher", "Wine Flight: Three Reds", "Lambrusco", "Beaujolais Nouveau"]),
         ...items("cyan", ["House White", "Wine Flight: Three Whites", "Prosecco Split"]),
-        ...items("green", ["Vinho Verde", "Albariño", "Grüner Veltliner", "Txakoli"]),
+        // Aged White Burgundy: two lines with g and y at the bottom, right above the dots on PAX MAX: the worst case for how they cover a name (Roman, 2026-12-18)
+        ...items("green", ["Vinho Verde", "Aged White Burgundy", "Grüner Veltliner", "Txakoli"]),
         item("Corkage Fee", "teal"),
     ],
     one: [item("House Red", "red")],
@@ -903,7 +913,6 @@ const TWEAKS = [
     { group: "Parent rows and menu data" }, // first while it's being explored (Roman, 2026-12-16)
     { key: "rtop", name: "Rows: Top level", options: [["1", "1 row"], ["2", "2 rows"]], hint: "How many rows of tiles the Top level takes once a category is open. Being explored, not decided." },
     { key: "rabove", name: "Rows: level above", options: [["1", "1 row"], ["2", "2 rows"]], hint: "The same for the open category's own level, from two deep on." },
-    { key: "rfew", name: "Rows: fewer tiles than fit", options: [["fixed", "Always the set rows"], ["fit", "Only the rows it fills"]], hint: "With 2 rows set and 3 tiles or fewer: keep the second row empty, or give its space to the open category." },
     { key: "rtight", name: "Rows: open category doesn't fit", options: [["give", "Parent levels give up rows"], ["keep", "Always the set rows"]], hint: "Give up rows (preferred, custom): the Top level first, then the level above, until the open category has one full row and its dots. Always the set rows: nothing to build, the merchant picks a number that works on their device. Try 2 + 2 rows on iPhone SE." },
     { key: "top", name: "Tiles: Top level", options: [["many", "Many categories"], ["menus3", "3 menus (Lunch, Dinner, Bar)"], ["menus5", "5 menus"], ["items", "Items only, no categories"], ["one", "One"], ["none", "None"]] },
     { key: "drinks", name: "Tiles: Drinks or Bar (2nd level)", options: [["many", "Many"], ["one", "One"], ["none", "None"]] },
@@ -946,6 +955,8 @@ state.search = state.menu && params.get("search") === "open";
 state.q = state.search ? params.get("q") ?? "" : "";
 if (params.get("embed") === "1" && !params.has("abar")) state.abar = "off"; // embedding pages were laid out for the app alone, 668
 if (params.get("embed") === "1" && !params.has("inact")) state.inact = "none"; // and before there were inactive items
+// The open category's dots are pinned on the line (Roman, 2026-12-18). Only older pages that show this file in a frame still get them below the tiles.
+state.dpos = params.get("embed") === "1" && ["below", null].includes(params.get("dpos")) ? "below" : "line";
 if (params.get("embed") === "1" && !params.has("home")) state.home = "hidden"; // and for the full 568
 const itemParam = state.menu ? params.get("item") : null; // "custom" or a menu item id
 state.item = !!itemParam;
@@ -1349,7 +1360,11 @@ const renderItemActions = () => {
 
 /* ---------- Menu ---------- */
 const TILE = { cols: 3, height: 42, gap: 8 }; // Figma; the CSS has the same numbers. 3 columns at every text size (decided 2026-12-16)
-const PAGINATION = 17; // height of a row of dots (.pagination)
+// Height of a row of dots (.pagination): 12 (Roman, 2026-12-18). Pages that embed this from before that don't pass dots; they keep the 17 they were measured with.
+const DOTS_HEIGHT = params.get("embed") === "1" && !params.has("dots") ? 17 : 12;
+const dotsHeight = () => DOTS_HEIGHT;
+// Only 2026-12-18-dots-contrast-compare.html asks for another gray of the dots
+if (params.get("embed") === "1" && /^[0-9a-f]{6}$/.test(params.get("dgray") ?? "")) document.documentElement.style.setProperty("--dotGray", `#${params.get("dgray")}`);
 const rowsHeight = (rows) => rows * (TILE.height + TILE.gap) - TILE.gap;
 // Walks the path through the menu; stops at the first id that's gone (a tweak can empty a level).
 const resolvePath = (root, ids) => {
@@ -1491,16 +1506,16 @@ const parentLevels = (nodes) => {
     if (depth < 1 || state.levels === "0") return [];
     return state.levels === "2" && depth >= 2 ? [level(0), level(depth - 1)] : [level(depth - 1)];
 };
-// rfew=fit is the decision: a level shrinks to the rows its tiles fill (product and Roman, 2026-12-16). The tweak still starts
-// on the superseded way, always the set rows, until the rows setting is designed (notes.md, plan 7f)
-const shownRows = ({ parent, set }) => state.rfew === "fit" ? Math.min(set, Math.max(1, Math.ceil(parent.children.length / TILE.cols))) : set;
+// A level shrinks to the rows its tiles fill, never an empty row (product and Roman, 2026-12-16)
+const shownRows = ({ parent, set }) => Math.min(set, Math.max(1, Math.ceil(parent.children.length / TILE.cols)));
 // Too little height for the open category (rtight=give, Roman, 2026-12-18): the Top level gives up rows first, then the level
 // above, never below 1 each, until one full row of tiles and its dots fit. The set rows come back when there's height again.
+const gridDots = () => (state.dpos === "below" ? dotsHeight() : 0); // height the open category's dots take from its tiles
 const giveUpRows = (parents, height) => {
     if (state.rtight !== "give") return parents;
     const fitted = parents.map((level) => ({ ...level }));
-    const left = () => height - fitted.reduce((sum, level) => sum + rowsHeight(shownRows(level)) + PAGINATION, 0);
-    for (const level of fitted) while (left() < rowsHeight(1) + PAGINATION && shownRows(level) > 1) level.set = shownRows(level) - 1;
+    const left = () => height - fitted.reduce((sum, level) => sum + rowsHeight(shownRows(level)) + dotsHeight(), 0);
+    for (const level of fitted) while (left() < rowsHeight(1) + gridDots() && shownRows(level) > 1) level.set = shownRows(level) - 1;
     return fitted;
 };
 const parentLevelHtml = (level) => {
@@ -1534,13 +1549,13 @@ const renderPagedGrid = (grid, node) => {
     const h = grid.getBoundingClientRect().height;
     const rowsIn = (space) => Math.max(1, Math.floor((space + TILE.gap + 0.5) / (TILE.height + TILE.gap))); // .5: a 1x screen draws the 0.5 borders as 1, which cost Wine at 716 its last row by 0.2
     let perPage = rowsIn(h) * TILE.cols;
-    if (node.children.length > perPage) perPage = rowsIn(h - PAGINATION) * TILE.cols; // leave room for the dots
+    if (node.children.length > perPage) perPage = rowsIn(h - gridDots()) * TILE.cols; // leave room for the dots
     const pages = chunk(node.children, perPage), start = pageAt("grid", perPage, pages.length, urlPage - 1);
     // Height that doesn't make a full row stays under the dots (decided 2026-12-14): the pager is as high as its rows
     const pagerHeight = rowsHeight(perPage / TILE.cols);
-    const leftover = Math.max(0, h - (pages.length > 1 ? PAGINATION : 0) - pagerHeight);
+    const leftover = Math.max(0, h - (pages.length > 1 ? gridDots() : 0) - pagerHeight);
     grid.innerHTML = `<div class="pager" style="flex:0 0 ${pagerHeight}px" data-pager data-pages="${pages.length}" data-start="${start}" data-key="grid" data-per="${perPage}">${pagerHtml(pages, state.path, null)}</div>
-            ${pages.length > 1 ? `<div class="pagination">${paginationHtml(pages.length, start, false)}</div>` : ""}`;
+            ${pages.length > 1 ? `<div class="pagination${state.dpos === "below" ? "" : ` over ${state.dpos}${params.get("dlook") === "pill10" ? " look-pill10" : ""}`}">${paginationHtml(pages.length, start, false)}</div>` : ""}`;
     return `Left over ${Math.round(leftover)}. ${tileCount(node)}, ${perPage} per page, ${pages.length} page${pages.length === 1 ? "" : "s"}.`;
 };
 const parentStats = (parents) => parents.map(({ parent, set }) => {
@@ -1614,6 +1629,7 @@ const render = () => {
     document.documentElement.style.setProperty("--device-width", `${w}px`);
     document.documentElement.style.setProperty("--device-height", `${h}px`);
     document.documentElement.style.setProperty("--ts", state.text);
+    document.documentElement.style.setProperty("--dotsHeight", `${dotsHeight()}px`);
     const bar = document.getElementById("status-bar");
     bar.hidden = state.status === "none";
     bar.style.display = bar.hidden ? "none" : "";
@@ -2192,7 +2208,7 @@ if (state.item && itemParam !== "custom") { buildMenu(); render(); } // fills IT
 const reopen = itemParam && itemParam !== "custom" ? ITEMS.get(itemParam) : null;
 if (state.item && itemParam !== "custom" && !reopen?.sizes) state.item = false; // gone (a tweak emptied it) or plain
 if (state.item) draft = newDraft(reopen);
-document.fonts.ready.then(() => { tileSizes.clear(); render(); }); // sizes measured before Lato loaded are wrong
+document.fonts.ready.then(() => { tileSizes.clear(); render(); if (params.get("embed") === "1") { const p = document.querySelector('#grid-level [data-key="grid"]'); parent.postMessage({ per: Number(p?.dataset.per), pages: Number(p?.dataset.pages) }, "*"); } /* the dots compare page shows how many tiles fit */ }); // sizes measured before Lato loaded are wrong
 render();
 if (state.item) { buildItem(true); kbUp = !reopen; layoutItem(); }
 else if (state.search) { searchInput.focus({ preventScroll: true }); layoutSearch(); }
